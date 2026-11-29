@@ -389,6 +389,7 @@ $hasSongs = (count($songs) > 0);
         /* The expanded cover is a responsive layer, not a resized player thumbnail. */
         #cover-expanded { display: none; position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.82); backdrop-filter: blur(12px); padding: 18px 18px 150px; box-sizing: border-box; align-items: center; justify-content: center; }
         #cover-expanded.open { display: flex; }
+        .cover-open #player-bar { z-index: 1300; }
         .cover-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(560px, 100%); max-height: 100%; min-height: 0; padding: 14px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 50px rgba(0,0,0,.5); }
         #cover-art-large { display: block; width: 100%; height: auto; max-height: min(60vh, 510px); min-height: 0; object-fit: contain; border-radius: 6px; }
         #cover-expanded-title { max-width: 100%; font-size: .85rem; font-weight: bold; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -540,6 +541,7 @@ $hasSongs = (count($songs) > 0);
     function toggleCoverZoom(force) {
         const open = typeof force === 'boolean' ? force : !expandedCover.classList.contains('open');
         expandedCover.classList.toggle('open', open);
+        document.body.classList.toggle('cover-open', open);
         miniCover.setAttribute('aria-expanded', String(open));
         if (open) {
             largeCover.src = miniCover.src;
