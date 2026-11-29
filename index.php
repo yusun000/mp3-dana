@@ -97,8 +97,7 @@ function findCompatibleCover($dirAbs, $maxSize = 1200) {
         if (!is_file($path) || !is_readable($path)) continue;
         $info = @getimagesize($path);
         if ($info !== false && $info[2] === IMAGETYPE_JPEG &&
-            $info[0] > 0 && $info[1] > 0 &&
-            true) {
+            $info[0] > 0 && $info[1] > 0) {
             return ['name' => $name, 'width' => $info[0], 'height' => $info[1]];
 
         }
