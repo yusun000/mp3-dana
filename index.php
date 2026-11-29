@@ -99,7 +99,6 @@ function findCompatibleCover($dirAbs, $maxSize = 1200) {
         if ($info !== false && $info[2] === IMAGETYPE_JPEG &&
             $info[0] > 0 && $info[1] > 0) {
             return ['name' => $name, 'width' => $info[0], 'height' => $info[1]];
-
         }
     }
     return null;
@@ -261,9 +260,14 @@ function getAlbumCover($dirAbs, $dirRel, $musicRootName, $defaultSvg) {
                 saveAlbumCoverJpeg($image, $cacheAbs, $coverMaxSize, $coverJpegQuality)) {
                 // Never keep an outdated provenance record if updating it fails.
                 @unlink($sourceRecordPath);
-                if ($signature !== null) saveExternalCoverRecord($sourceRecordPath, $external['name'], $signature);
-                @unlink($dirAbs . DIRECTORY_SEPARATOR . '.cover_checked.json');
-                return $cacheUrl;
+                if ($signature !== null &&
+                    saveExternalCoverRecord($sourceRecordPath, $external['name'], $signature)) {
+                    @unlink($dirAbs . DIRECTORY_SEPARATOR . '.cover_checked.json');
+                    return $cacheUrl;
+                }
+                // Without provenance a future request could mistake this for embedded art.
+                @unlink($cacheAbs);
+                return $sourceUrl;
             }
         }
         // Even without GD or write access, the original JPEG remains viewable.
