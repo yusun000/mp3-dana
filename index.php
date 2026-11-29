@@ -169,21 +169,71 @@ function listMediaFiles($dirAbs) {
     return $files;
 }
 
+/**
+ * Build a lightweight fingerprint of media files without reading their tags.
+ * Include every file in immediate subdirectories so a new first track invalidates
+ * the parent's negative cover cache, too.
+ */
+function coverScanSnapshot($dirAbs) {
+    $files = listMediaFiles($dirAbs);
+    foreach (scandir($dirAbs) ?: [] as $name) {
+        if ($name === '.' || $name === '..') continue;
+        $sub = $dirAbs . DIRECTORY_SEPARATOR . $name;
+        if (!is_dir($sub)) continue;
+        $subFiles = listMediaFiles($sub);
+        if ($subFiles) $files[] = $subFiles[0];
+        // Remember the other tracks as well: a newly added/removed track changes the snapshot.
+        foreach (array_slice($subFiles, 1) as $extra) $files[] = $extra;
+    }
+
+    $snapshot = [];
+    $prefixLength = strlen($dirAbs) + 1;
+    foreach ($files as $file) {
+        $stat = @stat($file);
+        if ($stat === false) return null; // Do not cache an incomplete scan.
+        $snapshot[substr($file, $prefixLength)] = [$stat['mtime'], $stat['size']];
+    }
+    ksort($snapshot, SORT_STRING);
+    return $snapshot;
+}
+
+/** Persist a negative result atomically; a failed write must not break playback. */
+function saveNoCoverSnapshot($path, $snapshot) {
+    $json = json_encode(['version' => 1, 'result' => 'not_found', 'files' => $snapshot],
+        JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) return;
+    $temp = @tempnam(dirname($path), '.cover-check-');
+    if ($temp === false) return;
+    if (@file_put_contents($temp, $json) !== false && @chmod($temp, 0644) && @rename($temp, $path)) return;
+    @unlink($temp);
+}
+
 function getAlbumCover($dirAbs, $dirRel, $musicRootName, $defaultSvg) {
     global $getID3, $coverMaxSize, $coverJpegQuality, $coverValidateCache;
     $cacheName = 'cover_cache.jpg';
     $cacheAbs = $dirAbs . DIRECTORY_SEPARATOR . $cacheName;
     $cacheUrl = albumArtUrl($musicRootName, $dirRel, $cacheName);
 
-    // Fast path: no image header reads or MP3 scans for an existing cache.
+    // Preserve the existing positive-cache fast path.
     if (is_file($cacheAbs) && !$coverValidateCache) return $cacheUrl;
-    // Reuse external album art instead of creating another copy.
+    // Always check external covers before trusting a previous negative result.
     $external = findCompatibleCover($dirAbs, $coverMaxSize);
     if ($external !== null) return albumArtUrl($musicRootName, $dirRel, $external);
     if (isValidCoverCache($cacheAbs, $coverMaxSize)) return $cacheUrl;
 
     if (!is_writable($dirAbs)) return $defaultSvg;
-    // Scan literal paths: glob() treats [Disc 1], ?, and * as patterns.
+
+    $negativeCache = $dirAbs . DIRECTORY_SEPARATOR . '.cover_checked.json';
+    $snapshot = coverScanSnapshot($dirAbs);
+    if ($snapshot === null) return $defaultSvg;
+    $previous = is_file($negativeCache) ? json_decode(@file_get_contents($negativeCache), true) : null;
+    if (is_array($previous) && ($previous['version'] ?? null) === 1 &&
+        ($previous['result'] ?? null) === 'not_found' &&
+        isset($previous['files']) && $previous['files'] === $snapshot) {
+        return $defaultSvg; // Metadata unchanged; skip getID3 entirely.
+    }
+
+    // Keep the prior selection rule: all direct tracks and the first in each subdirectory.
     $files = listMediaFiles($dirAbs);
     foreach (scandir($dirAbs) ?: [] as $name) {
         if ($name === '.' || $name === '..') continue;
@@ -194,14 +244,20 @@ function getAlbumCover($dirAbs, $dirRel, $musicRootName, $defaultSvg) {
     }
     foreach ($files as $f) {
         $info = $getID3->analyze($f);
-        // Try every embedded picture (including ID3v2.2 PIC / type Other).
+        // A parse failure is not proof that artwork is absent.
+        if (!is_array($info) || !empty($info['error'])) return $defaultSvg;
         foreach ($info['comments']['picture'] ?? [] as $picture) {
             $data = $picture['data'] ?? null;
-            if ($data !== null && saveAlbumCoverJpeg($data, $cacheAbs, $coverMaxSize, $coverJpegQuality)) {
-                return $cacheUrl;
+            if ($data !== null) {
+                if (saveAlbumCoverJpeg($data, $cacheAbs, $coverMaxSize, $coverJpegQuality)) {
+                    @unlink($negativeCache);
+                    return $cacheUrl;
+                }
+                return $defaultSvg; // Do not cache a failed image conversion.
             }
         }
     }
+    saveNoCoverSnapshot($negativeCache, $snapshot);
     return $defaultSvg;
 }
 
