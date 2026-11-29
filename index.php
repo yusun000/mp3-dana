@@ -386,7 +386,17 @@ $hasSongs = (count($songs) > 0);
         #player-bar { position: fixed; bottom: 0; width: 100%; background: var(--panel); border-top: 1px solid var(--border); backdrop-filter: blur(15px); padding: 20px 0; z-index: 1000; display: <?php echo $hasSongs ? 'block' : 'none'; ?>; }
         .player-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: 25px; padding: 0 20px; }
         #cover-art-mini { width: 64px; height: 64px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border); transition: 0.3s; cursor: pointer; flex-shrink: 0; }
-        #cover-art-mini.large { position: fixed; bottom: 130px; left: 20px; width: 300px; height: 300px; z-index: 1100; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+        /* The expanded cover is a responsive layer, not a resized player thumbnail. */
+        #cover-expanded { display: none; position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.82); backdrop-filter: blur(12px); padding: 18px 18px 150px; box-sizing: border-box; align-items: center; justify-content: center; }
+        #cover-expanded.open { display: flex; }
+        .cover-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(560px, 100%); max-height: 100%; min-height: 0; padding: 14px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 50px rgba(0,0,0,.5); }
+        #cover-art-large { display: block; width: 100%; height: auto; max-height: min(60vh, 510px); min-height: 0; object-fit: contain; border-radius: 6px; }
+        #cover-expanded-title { max-width: 100%; font-size: .85rem; font-weight: bold; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #cover-spectrum { width: 100%; height: 76px; display: block; border-radius: 5px; background: rgba(128,128,128,.08); }
+        #cover-spectrum[hidden] { display: none; }
+        #cover-close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; cursor: pointer; color: #fff; background: rgba(0,0,0,.75); border: 1px solid #777; border-radius: 50%; font-size: 1.25rem; }
+        @media (max-height: 600px) { #cover-expanded { padding-bottom: 120px; } #cover-art-large { max-height: 42vh; } #cover-spectrum { height: 50px; } }
+        @media (max-width: 640px) { #cover-expanded { padding: 12px 12px 165px; } .cover-panel { padding: 10px; } #cover-art-large { max-height: 48vh; } #cover-spectrum { height: 55px; } }
         .player-info { flex: 1; min-width: 0; }
         #play-title { font-size: 0.9rem; font-weight: bold; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         audio { width: 100%; height: 35px; filter: invert(0.9) hue-rotate(180deg); }
@@ -466,16 +476,26 @@ $hasSongs = (count($songs) > 0);
     <button id="lyrics-return" onclick="resumeLyricsFollow()">Return to current line</button>
 </div>
 
+<div id="cover-expanded" role="dialog" aria-label="Expanded album cover" aria-modal="true" onclick="if(event.target === this) toggleCoverZoom(false)">
+    <div class="cover-panel">
+        <button type="button" id="cover-close" aria-label="Close expanded cover" onclick="toggleCoverZoom(false)">×</button>
+        <img id="cover-art-large" src="<?php echo htmlspecialchars($currentCover); ?>" alt="Album cover">
+        <div id="cover-expanded-title">Ready to play</div>
+        <canvas id="cover-spectrum" aria-label="Audio frequency visualizer"></canvas>
+    </div>
+</div>
+
 <div id="player-bar">
     <?php if ($hasQR): ?><div id="qr-box"><div id="qrcode"></div></div><?php endif; ?>
     <div class="player-inner">
-        <img id="cover-art-mini" src="<?php echo htmlspecialchars($currentCover); ?>" onclick="toggleCoverZoom()" title="Click to zoom">
+        <img id="cover-art-mini" src="<?php echo htmlspecialchars($currentCover); ?>" onclick="toggleCoverZoom()" title="Click to zoom" alt="Album cover" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleCoverZoom(); }">
         <div class="player-info">
             <div id="play-title">Ready to play</div>
             <audio id="audio-main" controls autoplay></audio>
             <div class="btn-group">
                 <button id="shuf-btn" class="ctrl-btn" onclick="toggleShuffle()">SHUFFLE</button>
                 <button id="rep-btn" class="ctrl-btn active" onclick="toggleRepeat()">ALL REPEAT</button>
+                <button id="vis-btn" class="ctrl-btn active" onclick="toggleVisualizer()" aria-pressed="true" title="Toggle cover visualizer">VIS</button>
                 <?php if ($hasQR): ?><button class="ctrl-btn" onclick="toggleQR()">QR</button><?php endif; ?>
             </div>
         </div>
@@ -491,7 +511,12 @@ $hasSongs = (count($songs) > 0);
           lyricsFollowBtn = document.getElementById('lyrics-follow-btn'),
           lyricsFocusBtn = document.getElementById('lyrics-focus-btn'),
           lyricsReturnBtn = document.getElementById('lyrics-return'),
-          miniCover = document.getElementById('cover-art-mini');
+          miniCover = document.getElementById('cover-art-mini'),
+          expandedCover = document.getElementById('cover-expanded'),
+          largeCover = document.getElementById('cover-art-large'),
+          expandedTitle = document.getElementById('cover-expanded-title'),
+          spectrumCanvas = document.getElementById('cover-spectrum'),
+          visualizerButton = document.getElementById('vis-btn');
 
     let isShuffle = false, repeatMode = 1, currentIndex = -1, qrcode = null;
     let syncedLyrics = [], currentLyricIndex = -1, lyricsFollow = true, lyricsFocus = false;
@@ -509,7 +534,121 @@ $hasSongs = (count($songs) > 0);
         localStorage.setItem('music_theme', isLight ? 'light' : 'dark');
     }
 
-    function toggleCoverZoom() { miniCover.classList.toggle('large'); }
+    let visualizerOn = localStorage.getItem('music_visualizer') !== 'off';
+    let audioContext = null, analyser = null, frequencyData = null, visualizerFrame = 0;
+
+    function toggleCoverZoom(force) {
+        const open = typeof force === 'boolean' ? force : !expandedCover.classList.contains('open');
+        expandedCover.classList.toggle('open', open);
+        miniCover.setAttribute('aria-expanded', String(open));
+        if (open) {
+            largeCover.src = miniCover.src;
+            expandedTitle.textContent = document.getElementById('play-title').textContent;
+            if (visualizerOn && !audio.paused) ensureVisualizer();
+            startVisualizer();
+        } else {
+            stopVisualizer();
+            miniCover.focus && miniCover.focus();
+        }
+    }
+
+    function toggleVisualizer() {
+        visualizerOn = !visualizerOn;
+        localStorage.setItem('music_visualizer', visualizerOn ? 'on' : 'off');
+        updateVisualizerUI();
+        if (visualizerOn && !audio.paused) ensureVisualizer();
+        startVisualizer();
+    }
+
+    function updateVisualizerUI() {
+        visualizerButton.classList.toggle('active', visualizerOn);
+        visualizerButton.setAttribute('aria-pressed', String(visualizerOn));
+        spectrumCanvas.hidden = !visualizerOn;
+        if (!visualizerOn) stopVisualizer();
+    }
+
+    // One MediaElementSource per audio element. Audio continues to use native controls.
+    function ensureVisualizer() {
+        if (!visualizerOn || audioContext) {
+            if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+            return;
+        }
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+            visualizerOn = false;
+            updateVisualizerUI();
+            return;
+        }
+        try {
+            audioContext = new AudioContextClass();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = .8;
+            const source = audioContext.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(audioContext.destination);
+            frequencyData = new Uint8Array(analyser.frequencyBinCount);
+            if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+        } catch (e) {
+            visualizerOn = false;
+            updateVisualizerUI();
+        }
+    }
+
+    function stopVisualizer() {
+        if (visualizerFrame) cancelAnimationFrame(visualizerFrame);
+        visualizerFrame = 0;
+    }
+
+    function startVisualizer() {
+        stopVisualizer();
+        if (!visualizerOn || !expandedCover.classList.contains('open') ||
+            !analyser || audio.paused || document.hidden) return;
+        const draw = () => {
+            if (!visualizerOn || audio.paused || !expandedCover.classList.contains('open') || document.hidden) {
+                visualizerFrame = 0;
+                return;
+            }
+            const bounds = spectrumCanvas.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) { visualizerFrame = requestAnimationFrame(draw); return; }
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = Math.round(bounds.width * dpr), height = Math.round(bounds.height * dpr);
+            if (spectrumCanvas.width !== width || spectrumCanvas.height !== height) {
+                spectrumCanvas.width = width; spectrumCanvas.height = height;
+            }
+            const ctx = spectrumCanvas.getContext('2d');
+            if (!ctx) { visualizerFrame = 0; return; }
+            analyser.getByteFrequencyData(frequencyData);
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff9900';
+            const count = 40, gap = Math.max(2, width * .006), barWidth = (width - gap * (count - 1)) / count;
+            for (let i = 0; i < count; i++) {
+                const lower = Math.floor(Math.pow(i / count, 1.7) * (frequencyData.length - 1));
+                const upper = Math.max(lower + 1, Math.floor(Math.pow((i + 1) / count, 1.7) * frequencyData.length));
+                let peak = 0;
+                for (let j = lower; j < Math.min(upper, frequencyData.length); j++) peak = Math.max(peak, frequencyData[j]);
+                const barHeight = Math.max(2 * dpr, height * peak / 255);
+                ctx.fillRect(i * (barWidth + gap), height - barHeight, barWidth, barHeight);
+            }
+            visualizerFrame = requestAnimationFrame(draw);
+        };
+        visualizerFrame = requestAnimationFrame(draw);
+    }
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && expandedCover.classList.contains('open')) toggleCoverZoom(false);
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopVisualizer();
+        else startVisualizer();
+    });
+    audio.addEventListener('play', () => {
+        if (visualizerOn && expandedCover.classList.contains('open')) ensureVisualizer();
+        startVisualizer();
+    });
+    audio.addEventListener('pause', stopVisualizer);
+    audio.addEventListener('ended', stopVisualizer);
+    updateVisualizerUI();
 
     if(localStorage.getItem('music_theme') === 'light') document.body.classList.add('light');
     setView(localStorage.getItem('music_view_mode') || 'view-square');
@@ -729,8 +868,11 @@ $hasSongs = (count($songs) > 0);
         const songName = el.querySelector('.s-name').innerText;
         const songSrc = el.getAttribute('data-src');
         document.getElementById('play-title').innerText = songName;
+        expandedTitle.textContent = songName;
+        largeCover.src = miniCover.src;
         document.title = `${songName} // mp3-dana`;
-        audio.src = songSrc; audio.play();
+        if (visualizerOn && expandedCover.classList.contains('open')) ensureVisualizer();
+        audio.src = songSrc; audio.play().catch(() => {});
 
         resetLyrics();
         lyricsBox.style.display = 'none';
