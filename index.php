@@ -85,7 +85,7 @@ function albumArtUrl($rootName, $dirRel, $fileName) {
     return implode('/', array_map('rawurlencode', $parts));
 }
 
-/** Look for a correctly named, sufficiently small *real* JPEG on disk. */
+/** Locate an external JPEG; large ones are resized into cover_cache.jpg. */
 function findCompatibleCover($dirAbs, $maxSize = 1200) {
     $names = [
         'Cover.jpg', 'cover.jpg', 'AlbumArtSmall.jpg', 'albumartsmall.jpg',
@@ -98,8 +98,9 @@ function findCompatibleCover($dirAbs, $maxSize = 1200) {
         $info = @getimagesize($path);
         if ($info !== false && $info[2] === IMAGETYPE_JPEG &&
             $info[0] > 0 && $info[1] > 0 &&
-            $info[0] <= $maxSize && $info[1] <= $maxSize) {
-            return $name;
+            true) {
+            return ['name' => $name, 'width' => $info[0], 'height' => $info[1]];
+
         }
     }
     return null;
@@ -150,6 +151,24 @@ function saveAlbumCoverJpeg($imageData, $cacheAbs, $maxSize, $quality) {
 
     if (!$ok) @unlink($temp);
     return $ok;
+}
+
+/** Track the source of a generated external-art cache across requests. */
+function externalCoverSignature($path) {
+    $stat = @stat($path);
+    return $stat === false ? null : [$stat['mtime'], $stat['size']];
+}
+
+function saveExternalCoverRecord($path, $name, $signature) {
+    $json = json_encode(['version' => 1, 'source' => $name, 'signature' => $signature],
+        JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) return false;
+    $temp = @tempnam(dirname($path), '.cover-source-');
+    if ($temp === false) return false;
+    if (@file_put_contents($temp, $json) !== false && @chmod($temp, 0644) &&
+        @rename($temp, $path)) return true;
+    @unlink($temp);
+    return false;
 }
 
 /**
@@ -214,12 +233,53 @@ function getAlbumCover($dirAbs, $dirRel, $musicRootName, $defaultSvg) {
     $cacheAbs = $dirAbs . DIRECTORY_SEPARATOR . $cacheName;
     $cacheUrl = albumArtUrl($musicRootName, $dirRel, $cacheName);
 
-    // Preserve the existing positive-cache fast path.
-    if (is_file($cacheAbs) && !$coverValidateCache) return $cacheUrl;
-    // Always check external covers before trusting a previous negative result.
+    $sourceRecordPath = $dirAbs . DIRECTORY_SEPARATOR . '.cover_source.json';
+    $sourceRecord = is_file($sourceRecordPath)
+        ? json_decode(@file_get_contents($sourceRecordPath), true) : null;
+    // Check external artwork before accepting an old embedded-art or negative cache.
     $external = findCompatibleCover($dirAbs, $coverMaxSize);
-    if ($external !== null) return albumArtUrl($musicRootName, $dirRel, $external);
-    if (isValidCoverCache($cacheAbs, $coverMaxSize)) return $cacheUrl;
+    if ($external !== null) {
+        $sourcePath = $dirAbs . DIRECTORY_SEPARATOR . $external['name'];
+        $sourceUrl = albumArtUrl($musicRootName, $dirRel, $external['name']);
+        // Small external JPEGs can be served directly without creating a cache.
+        if ($external['width'] <= $coverMaxSize && $external['height'] <= $coverMaxSize) {
+            return $sourceUrl;
+        }
+        $signature = externalCoverSignature($sourcePath);
+        $sameSource = is_array($sourceRecord) &&
+            ($sourceRecord['version'] ?? null) === 1 &&
+            ($sourceRecord['source'] ?? null) === $external['name'] &&
+            ($sourceRecord['signature'] ?? null) === $signature;
+        if ($signature !== null && $sameSource && is_file($cacheAbs) &&
+            (!$coverValidateCache || isValidCoverCache($cacheAbs, $coverMaxSize))) {
+            return $cacheUrl;
+        }
+
+        if (is_writable($dirAbs)) {
+            // Reuse the same RGB conversion / resize as embedded artwork.
+            $image = @file_get_contents($sourcePath);
+            if ($image !== false &&
+                saveAlbumCoverJpeg($image, $cacheAbs, $coverMaxSize, $coverJpegQuality)) {
+                // Never keep an outdated provenance record if updating it fails.
+                @unlink($sourceRecordPath);
+                if ($signature !== null) saveExternalCoverRecord($sourceRecordPath, $external['name'], $signature);
+                @unlink($dirAbs . DIRECTORY_SEPARATOR . '.cover_checked.json');
+                return $cacheUrl;
+            }
+        }
+        // Even without GD or write access, the original JPEG remains viewable.
+        return $sourceUrl;
+    }
+
+    // A removed source must not leave its derived cache masquerading as embedded art.
+    if (is_array($sourceRecord) && ($sourceRecord['version'] ?? null) === 1) {
+        @unlink($cacheAbs);
+        @unlink($sourceRecordPath);
+        // If cleanup failed, ignore the stale generated image for this request.
+    } elseif (is_file($cacheAbs) && !$coverValidateCache) {
+        return $cacheUrl; // Original embedded-art fast path.
+    }
+    if (!is_array($sourceRecord) && isValidCoverCache($cacheAbs, $coverMaxSize)) return $cacheUrl;
 
     if (!is_writable($dirAbs)) return $defaultSvg;
 
