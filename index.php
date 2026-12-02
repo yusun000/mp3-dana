@@ -411,7 +411,7 @@ $hasSongs = (count($songs) > 0);
         #lyrics-status { flex: 1; font-size: 0.72rem; color: #aaa; letter-spacing: 0.04em; }
         .lyrics-btn { background: #333; border: 1px solid #555; color: #fff; padding: 4px 10px; border-radius: 14px; cursor: pointer; font-size: 0.68rem; }
         .lyrics-btn.active { background: var(--accent); border-color: var(--accent); }
-        #lyrics-content { max-height: calc(58vh - 46px); overflow-y: auto; padding: 24vh 20px; scroll-behavior: smooth; }
+        #lyrics-content { max-height: calc(58vh - 46px); overflow-y: auto; padding: 24vh 20px; box-sizing: border-box; }
         .lyric-line { margin: 0; padding: 7px 8px; border-radius: 7px; line-height: 1.65; opacity: 0.36; font-size: 0.92rem; transition: opacity 0.22s, transform 0.22s, font-size 0.22s, background 0.22s; cursor: pointer; white-space: pre-wrap; }
         .lyric-line:hover { opacity: 0.8; background: rgba(255,255,255,0.06); }
         .lyric-line.past { opacity: 0.52; }
@@ -818,9 +818,8 @@ $hasSongs = (count($songs) > 0);
                     - (lyricsContent.clientHeight / 2)
                     + (current.offsetHeight / 2);
 
-                lyricsContent.scrollTo({
-                    top: Math.max(0, targetTop),
-                    behavior: forceScroll ? 'auto' : 'smooth'
+                requestAnimationFrame(() => {
+                    lyricsContent.scrollTop = Math.max(0, targetTop);
                 });
 
                 window.setTimeout(() => {
