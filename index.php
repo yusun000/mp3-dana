@@ -387,7 +387,7 @@ $hasSongs = (count($songs) > 0);
         .player-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: 25px; padding: 0 20px; }
         #cover-art-mini { width: 64px; height: 64px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border); transition: 0.3s; cursor: pointer; flex-shrink: 0; }
         /* The expanded cover is a responsive layer, not a resized player thumbnail. */
-        #cover-expanded { display: none; position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.82); backdrop-filter: blur(12px); padding: 18px 18px 150px; box-sizing: border-box; align-items: center; justify-content: center; }
+        #cover-expanded { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1200; background: rgba(0,0,0,.82); backdrop-filter: blur(12px); padding: 18px 18px 150px; box-sizing: border-box; align-items: center; justify-content: center; }
         #cover-expanded.open { display: flex; }
         .cover-open #player-bar { z-index: 1300; }
         .cover-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(560px, 100%); max-height: 100%; min-height: 0; padding: 14px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 50px rgba(0,0,0,.5); }
@@ -411,7 +411,7 @@ $hasSongs = (count($songs) > 0);
         #lyrics-status { flex: 1; font-size: 0.72rem; color: #aaa; letter-spacing: 0.04em; }
         .lyrics-btn { background: #333; border: 1px solid #555; color: #fff; padding: 4px 10px; border-radius: 14px; cursor: pointer; font-size: 0.68rem; }
         .lyrics-btn.active { background: var(--accent); border-color: var(--accent); }
-        #lyrics-content { max-height: calc(58vh - 46px); overflow-y: auto; padding: 24vh 20px; scroll-behavior: smooth; }
+        #lyrics-content { max-height: calc(58vh - 46px); overflow-y: auto; padding: 24vh 20px; box-sizing: border-box; }
         .lyric-line { margin: 0; padding: 7px 8px; border-radius: 7px; line-height: 1.65; opacity: 0.36; font-size: 0.92rem; transition: opacity 0.22s, transform 0.22s, font-size 0.22s, background 0.22s; cursor: pointer; white-space: pre-wrap; }
         .lyric-line:hover { opacity: 0.8; background: rgba(255,255,255,0.06); }
         .lyric-line.past { opacity: 0.52; }
@@ -756,7 +756,7 @@ $hasSongs = (count($songs) > 0);
         lyricsStatus.textContent = 'ID3 LYRICS';
         lyricsContent.classList.add('plain-mode');
 
-        let normalized = String(text ?? '');
+        let normalized = String(text == null ? '' : text);
 
         // Preserve line breaks from ID3/USLT regardless of whether the tag uses
         // CRLF, CR, LF, or contains escaped "\\n" sequences.
@@ -818,9 +818,8 @@ $hasSongs = (count($songs) > 0);
                     - (lyricsContent.clientHeight / 2)
                     + (current.offsetHeight / 2);
 
-                lyricsContent.scrollTo({
-                    top: Math.max(0, targetTop),
-                    behavior: forceScroll ? 'auto' : 'smooth'
+                requestAnimationFrame(() => {
+                    lyricsContent.scrollTop = Math.max(0, targetTop);
                 });
 
                 window.setTimeout(() => {
