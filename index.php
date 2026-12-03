@@ -535,7 +535,10 @@ $hasSongs = (count($songs) > 0);
         localStorage.setItem('music_theme', isLight ? 'light' : 'dark');
     }
 
-    let visualizerOn = localStorage.getItem('music_visualizer') !== 'off';
+    // Once attached to Web Audio, a media element keeps using that output path
+    // even when the spectrum is hidden. Keep iOS 12 on native playback.
+    const useNativeAudio = /\b(?:CPU (?:iPhone )?OS|iPhone OS) 12[_.]/.test(navigator.userAgent);
+    let visualizerOn = !useNativeAudio && localStorage.getItem('music_visualizer') !== 'off';
     let audioContext = null, analyser = null, frequencyData = null, visualizerFrame = 0;
 
     function toggleCoverZoom(force) {
@@ -555,6 +558,7 @@ $hasSongs = (count($songs) > 0);
     }
 
     function toggleVisualizer() {
+        if (useNativeAudio) return;
         visualizerOn = !visualizerOn;
         localStorage.setItem('music_visualizer', visualizerOn ? 'on' : 'off');
         updateVisualizerUI();
@@ -571,6 +575,7 @@ $hasSongs = (count($songs) > 0);
 
     // One MediaElementSource per audio element. Audio continues to use native controls.
     function ensureVisualizer() {
+        if (useNativeAudio) return;
         if (!visualizerOn || audioContext) {
             if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
             return;
@@ -650,6 +655,7 @@ $hasSongs = (count($songs) > 0);
     });
     audio.addEventListener('pause', stopVisualizer);
     audio.addEventListener('ended', stopVisualizer);
+    visualizerButton.hidden = useNativeAudio;
     updateVisualizerUI();
 
     if(localStorage.getItem('music_theme') === 'light') document.body.classList.add('light');
