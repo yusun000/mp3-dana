@@ -61,10 +61,13 @@ if (isset($_GET['info'])) {
             }
         }
 
-        // Existing ID3 lyrics remain available as a fallback.
+        // Fall back to embedded lyrics exposed by getID3.
         $fileInfo = $getID3->analyze($infoAbsPath);
         $lyrics = $fileInfo['comments']['lyrics'][0]
                ?? $fileInfo['id3v2']['comments']['unsynchronised_lyric'][0]
+               ?? $fileInfo['tags']['quicktime']['lyrics'][0]
+               ?? $fileInfo['tags']['vorbiscomment']['lyrics'][0]
+               ?? $fileInfo['tags']['vorbiscomment']['unsyncedlyrics'][0]
                ?? "";
     }
 
@@ -169,6 +172,11 @@ function saveExternalCoverRecord($path, $name, $signature) {
     return false;
 }
 
+function isSupportedAudioFile($filename) {
+    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    return in_array($extension, ['mp3', 'm4a', 'w4a', 'flac', 'wav'], true);
+}
+
 /**
  * List media without interpreting directory names as glob patterns.
  * Case-insensitive extensions, deterministic ordering.
@@ -178,7 +186,7 @@ function listMediaFiles($dirAbs) {
     foreach (scandir($dirAbs) ?: [] as $name) {
         if ($name === '.' || $name === '..') continue;
         $path = $dirAbs . DIRECTORY_SEPARATOR . $name;
-        if (is_file($path) && in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['mp3', 'm4a', 'w4a'], true)) {
+        if (is_file($path) && isSupportedAudioFile($name)) {
             $files[] = $path;
         }
     }
@@ -305,10 +313,13 @@ function getAlbumCover($dirAbs, $dirRel, $musicRootName, $defaultSvg) {
         $subFiles = listMediaFiles($sub);
         if ($subFiles) $files[] = $subFiles[0];
     }
+    $scanComplete = true;
     foreach ($files as $f) {
         $info = $getID3->analyze($f);
-        // A parse failure is not proof that artwork is absent.
-        if (!is_array($info) || !empty($info['error'])) return $defaultSvg;
+        if (!is_array($info) || !empty($info['error'])) {
+            $scanComplete = false;
+            continue;
+        }
         foreach ($info['comments']['picture'] ?? [] as $picture) {
             $data = $picture['data'] ?? null;
             if ($data !== null) {
@@ -320,7 +331,7 @@ function getAlbumCover($dirAbs, $dirRel, $musicRootName, $defaultSvg) {
             }
         }
     }
-    saveNoCoverSnapshot($negativeCache, $snapshot);
+    if ($scanComplete) saveNoCoverSnapshot($negativeCache, $snapshot);
     return $defaultSvg;
 }
 
@@ -345,7 +356,7 @@ if ($items !== false) {
         $rel = trim($requestedPathRel . '/' . $item, '/');
         if (is_dir($abs)) {
             $directories[] = ['name' => $item, 'path' => $rel, 'cover' => getAlbumCover($abs, $rel, $musicRootName, $noCoverSvg)];
-        } elseif (in_array(strtolower(pathinfo($item, PATHINFO_EXTENSION)), ['mp3','m4a','w4a'])) {
+        } elseif (is_file($abs) && isSupportedAudioFile($item)) {
             $songs[] = ['name' => $item, 'path' => $rel];
         }
     }
@@ -491,7 +502,7 @@ $hasSongs = (count($songs) > 0);
     <div class="player-inner">
         <img id="cover-art-mini" src="<?php echo htmlspecialchars($currentCover); ?>" onclick="toggleCoverZoom()" title="Click to zoom" alt="Album cover" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleCoverZoom(); }">
         <div class="player-info">
-            <div id="play-title">Ready to play</div>
+            <div id="play-title" aria-live="polite">Ready to play</div>
             <audio id="audio-main" controls autoplay></audio>
             <div class="btn-group">
                 <button id="shuf-btn" class="ctrl-btn" onclick="toggleShuffle()">SHUFFLE</button>
@@ -535,7 +546,10 @@ $hasSongs = (count($songs) > 0);
         localStorage.setItem('music_theme', isLight ? 'light' : 'dark');
     }
 
-    let visualizerOn = localStorage.getItem('music_visualizer') !== 'off';
+    // Once attached to Web Audio, a media element keeps using that output path
+    // even when the spectrum is hidden. Keep iOS 12 on native playback.
+    const useNativeAudio = /\b(?:CPU (?:iPhone )?OS|iPhone OS) 12[_.]/.test(navigator.userAgent);
+    let visualizerOn = !useNativeAudio && localStorage.getItem('music_visualizer') !== 'off';
     let audioContext = null, analyser = null, frequencyData = null, visualizerFrame = 0;
 
     function toggleCoverZoom(force) {
@@ -555,6 +569,7 @@ $hasSongs = (count($songs) > 0);
     }
 
     function toggleVisualizer() {
+        if (useNativeAudio) return;
         visualizerOn = !visualizerOn;
         localStorage.setItem('music_visualizer', visualizerOn ? 'on' : 'off');
         updateVisualizerUI();
@@ -571,6 +586,7 @@ $hasSongs = (count($songs) > 0);
 
     // One MediaElementSource per audio element. Audio continues to use native controls.
     function ensureVisualizer() {
+        if (useNativeAudio) return;
         if (!visualizerOn || audioContext) {
             if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
             return;
@@ -650,6 +666,7 @@ $hasSongs = (count($songs) > 0);
     });
     audio.addEventListener('pause', stopVisualizer);
     audio.addEventListener('ended', stopVisualizer);
+    visualizerButton.hidden = useNativeAudio;
     updateVisualizerUI();
 
     if(localStorage.getItem('music_theme') === 'light') document.body.classList.add('light');
@@ -862,6 +879,12 @@ $hasSongs = (count($songs) > 0);
 
     audio.addEventListener('timeupdate', () => updateSyncedLyrics(false));
     audio.addEventListener('seeked', () => updateSyncedLyrics(true));
+    audio.addEventListener('error', () => {
+        if (!audio.error || currentIndex < 0) return;
+        const title = document.getElementById('play-title');
+        const message = audio.error.code === 4 ? 'Audio format or source unavailable' : 'Playback error';
+        title.textContent = message + ' — ' + expandedTitle.textContent;
+    });
 
     async function playSong(el, idx) {
         currentIndex = idx;
@@ -873,7 +896,8 @@ $hasSongs = (count($songs) > 0);
         largeCover.src = miniCover.src;
         document.title = `${songName} // mp3-dana`;
         if (visualizerOn && expandedCover.classList.contains('open')) ensureVisualizer();
-        audio.src = songSrc; audio.play().catch(() => {});
+        audio.src = songSrc.split('/').map(encodeURIComponent).join('/');
+        audio.play().catch(() => {});
 
         resetLyrics();
         lyricsBox.style.display = 'none';
