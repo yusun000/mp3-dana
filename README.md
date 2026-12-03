@@ -52,6 +52,12 @@ mp3-danaは、音楽フォルダを即座にWebプレイヤー化する軽量ス
 6. **Access via Browser**: Open the directory in your web browser.  
    ブラウザでアクセスして完了です。
 
+## Audio Formats / 音声形式
+
+Track listings include `.mp3`, `.m4a`, `.w4a`, `.flac`, and `.wav`. The browser plays the original audio file directly when it supports the format and codec. Same-name `.lrc` files work with all listed extensions.
+
+曲一覧には `.mp3`、`.m4a`、`.w4a`、`.flac`、`.wav` が表示されます。ブラウザが形式とコーデックに対応していれば、そのまま再生できます。どの拡張子でも、同名の `.lrc` ファイルを利用できます。
+
 ## Album Art / カバーアート
 
 `mp3-dana` checks album artwork in this order (with the default settings):
@@ -124,9 +130,9 @@ When synchronized lyrics are available:
 - `FOCUS` ボタンによる簡易表示
 - LRCの `[offset:]` に対応
 
-If no matching `.lrc` file exists, mp3-dana falls back to lyrics embedded in the ID3 tag as before.
+If no matching `.lrc` file exists, mp3-dana can display embedded lyrics from ID3, M4A, and FLAC metadata.
 
-同名の `.lrc` ファイルが存在しない場合は、従来どおりID3タグ内の歌詞を表示します。
+同名の `.lrc` ファイルがない場合は、ID3タグやM4A・FLACのメタデータに埋め込まれた歌詞を表示できます。
 
 ## Optional Features / 追加機能
 
