@@ -52,6 +52,12 @@ mp3-danaは、音楽フォルダを即座にWebプレイヤー化する軽量ス
 6. **Access via Browser**: Open the directory in your web browser.  
    ブラウザでアクセスして完了です。
 
+## Fullscreen / 全画面
+
+When the browser supports page fullscreen, press `FULL` in the player to hide the browser bars. Press `EXIT` to return to the normal view during playback.
+
+ブラウザがページの全画面表示に対応していれば、プレーヤーの `FULL` でブラウザのバーを隠せます。再生中でも `EXIT` で通常表示に戻れます。
+
 ## Play Next / 次の曲を予約
 
 While a track is playing, browse other folders and use `NEXT` beside a track to play it when the current track ends. One track can be queued. Use another `NEXT` to replace it, or press the check mark or the next-track label in the player to cancel. The reservation takes precedence over shuffle and repeat for one transition. Playback then continues in the selected track's folder. Use `ALBUM` in the player to return to the current track’s folder while browsing elsewhere.

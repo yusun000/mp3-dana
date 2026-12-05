@@ -422,6 +422,8 @@ $hasSongs = (count($songs) > 0);
         .player-info { flex: 1; min-width: 0; }
         .track-heading { display: flex; align-items: center; margin-bottom: 8px; }
         .ctrl-btn.player-shortcut { flex: 0 0 auto; margin-left: 6px; padding: 4px 7px; text-decoration: none; }
+        #fullscreen-status { margin-bottom: 8px; font-size: .75rem; }
+        #fullscreen-status:empty { display: none; }
         #play-title { flex: 1; min-width: 0; font-size: 0.9rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         audio { width: 100%; height: 35px; filter: invert(0.9) hue-rotate(180deg); }
         .btn-group { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
@@ -527,7 +529,9 @@ $hasSongs = (count($songs) > 0);
                 <div id="play-title" aria-live="polite">Ready to play</div>
                 <button type="button" id="lyrics-toggle" class="ctrl-btn player-shortcut" onclick="toggleLyricsPanel()" aria-controls="lyrics-box" aria-expanded="false" hidden>LYRICS</button>
                 <a id="playing-folder" class="ctrl-btn player-shortcut" aria-label="Open the currently playing album" title="Open the currently playing album" hidden>ALBUM</a>
+                <button type="button" id="fullscreen-btn" class="ctrl-btn player-shortcut" onclick="toggleFullscreen()" aria-label="Enter fullscreen" title="Enter fullscreen" hidden>FULL</button>
             </div>
+            <div id="fullscreen-status" role="status"></div>
             <audio id="audio-main" controls autoplay></audio>
             <button type="button" id="queued-song" class="ctrl-btn" onclick="clearNextSong()" hidden></button>
             <div class="btn-group">
@@ -545,6 +549,8 @@ $hasSongs = (count($songs) > 0);
           playerBar = document.getElementById('player-bar'),
           playingFolder = document.getElementById('playing-folder'),
           lyricsToggle = document.getElementById('lyrics-toggle'),
+          fullscreenButton = document.getElementById('fullscreen-btn'),
+          fullscreenStatus = document.getElementById('fullscreen-status'),
           queuedButton = document.getElementById('queued-song'),
           folderStatus = document.getElementById('folder-status'),
           lyricsBox = document.getElementById('lyrics-box'),
@@ -653,6 +659,44 @@ $hasSongs = (count($songs) > 0);
         applyTheme(isLight);
         localStorage.setItem('music_theme', isLight ? 'light' : 'dark');
     }
+
+    const fullscreenRoot = document.documentElement;
+    const requestPageFullscreen =
+        (document.fullscreenEnabled !== false && fullscreenRoot.requestFullscreen) ||
+        (document.webkitFullscreenEnabled !== false && fullscreenRoot.webkitRequestFullscreen);
+    fullscreenButton.hidden = !requestPageFullscreen;
+
+    function isPageFullscreen() {
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function updateFullscreenButton() {
+        const active = isPageFullscreen();
+        fullscreenButton.textContent = active ? 'EXIT' : 'FULL';
+        fullscreenButton.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+        fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
+        fullscreenStatus.textContent = '';
+    }
+
+    function showFullscreenError() {
+        fullscreenStatus.textContent = 'Could not change fullscreen mode.';
+    }
+
+    async function toggleFullscreen() {
+        fullscreenStatus.textContent = '';
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else if (document.webkitFullscreenElement) await document.webkitExitFullscreen();
+            else if (requestPageFullscreen) await requestPageFullscreen.call(fullscreenRoot);
+        } catch (error) {
+            showFullscreenError();
+        }
+    }
+
+    document.addEventListener('fullscreenchange', updateFullscreenButton);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+    document.addEventListener('fullscreenerror', showFullscreenError);
+    document.addEventListener('webkitfullscreenerror', showFullscreenError);
 
     // Once attached to Web Audio, a media element keeps using that output path
     // even when the spectrum is hidden. Keep iOS 12 on native playback.
