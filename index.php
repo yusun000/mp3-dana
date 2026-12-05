@@ -370,11 +370,12 @@ $hasSongs = (count($songs) > 0);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0d0d0d">
     <title><?php echo htmlspecialchars($requestedPathRel ?: 'Home'); ?> // mp3-dana</title>
     <?php if ($hasQR): ?><script src="qrcode.min.js"></script><?php endif; ?>
     <style>
-        :root { --bg: #0d0d0d; --card: #181818; --accent: #ff9900; --text: #eee; --panel: #1a1a1a; --border: #333; }
-        body.light { --bg: #f5f5f5; --card: #ffffff; --accent: #e67e22; --text: #333; --panel: #eaeaea; --border: #ccc; }
+        :root { background-color: var(--bg); --bg: #0d0d0d; --card: #181818; --accent: #ff9900; --text: #eee; --panel: #1a1a1a; --border: #333; }
+        :root.light { --bg: #f5f5f5; --card: #ffffff; --accent: #e67e22; --text: #333; --panel: #eaeaea; --border: #ccc; }
         body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding-bottom: 190px; transition: 0.3s; }
         .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
         .root-nav { display: flex; gap: 10px; margin-bottom: 20px; }
@@ -640,8 +641,16 @@ $hasSongs = (count($songs) > 0);
         document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(mode)));
     }
 
+    function applyTheme(isLight) {
+        const root = document.documentElement;
+        root.classList.toggle('light', isLight);
+        const background = getComputedStyle(root).getPropertyValue('--bg').trim();
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', background);
+    }
+
     function toggleTheme() {
-        const isLight = document.body.classList.toggle('light');
+        const isLight = !document.documentElement.classList.contains('light');
+        applyTheme(isLight);
         localStorage.setItem('music_theme', isLight ? 'light' : 'dark');
     }
 
@@ -769,7 +778,7 @@ $hasSongs = (count($songs) > 0);
     visualizerButton.hidden = useNativeAudio;
     updateVisualizerUI();
 
-    if(localStorage.getItem('music_theme') === 'light') document.body.classList.add('light');
+    applyTheme(localStorage.getItem('music_theme') === 'light');
     setView(localStorage.getItem('music_view_mode') || 'view-square');
 
     function toggleShuffle() { isShuffle = !isShuffle; document.getElementById('shuf-btn').classList.toggle('active', isShuffle); }
