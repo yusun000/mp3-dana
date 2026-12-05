@@ -52,6 +52,12 @@ mp3-danaは、音楽フォルダを即座にWebプレイヤー化する軽量ス
 6. **Access via Browser**: Open the directory in your web browser.  
    ブラウザでアクセスして完了です。
 
+## Play Next / 次の曲を予約
+
+While a track is playing, browse other folders and use `NEXT` beside a track to play it when the current track ends. One track can be queued. Use another `NEXT` to replace it, or press the check mark or the next-track label in the player to cancel. The reservation takes precedence over shuffle and repeat for one transition. Playback then continues in the selected track's folder. Use `ALBUM` in the player to return to the current track’s folder while browsing elsewhere.
+
+再生中に別のフォルダへ移動し、曲の `NEXT` を押すと、現在の曲が終わってから予約曲が再生されます。予約は1曲で、別の曲の `NEXT` で入れ替え、チェックマークかプレーヤーの予約曲表示で取り消せます。予約は次の1回だけシャッフルやリピートより優先され、その後は予約した曲のフォルダで連続再生します。別のフォルダを表示しているときは、プレーヤーの `ALBUM` で再生中の曲のフォルダに戻れます。
+
 ## Audio Formats / 音声形式
 
 Track listings include `.mp3`, `.m4a`, `.w4a`, `.flac`, and `.wav`. The browser plays the original audio file directly when it supports the format and codec. Same-name `.lrc` files work with all listed extensions.
@@ -86,6 +92,10 @@ Setting `$coverValidateCache = true` validates existing caches before use. With 
 **既存キャッシュ:** 高速モードでは、PNG形式のままの `cover_cache.jpg` や巨大画像を自動修正しません。必要に応じて保守用バッチなどで一括整備してください。既存キャッシュの自動削除は行いません。
 
 ## Synchronized Lyrics / 同期歌詞
+
+Use `×` to close the lyrics panel and `LYRICS` in the player to show it again. The browser remembers your preference when changing tracks or reopening the player.
+
+歌詞パネルは `×` で閉じ、プレーヤーの `LYRICS` で再表示できます。表示の選択は曲を切り替えたり、ページを開き直したりしてもブラウザに保持されます。
 
 mp3-dana supports standard LRC lyric files.
 
@@ -150,8 +160,8 @@ You can unlock these powerful tools by adding small external libraries.
 - **Metadata Dependence**: Album artwork and lyrics depend on existing metadata. We recommend tools such as Mp3tag to organize your library.  
   **メタデータへの依存**: 画像や歌詞はメタデータに依存します。Mp3tag等での整理を推奨します。
 
-- **No Playlist Feature**: Designed for album-by-album listening; does not support cross-folder playlists.  
-  **プレイリスト機能なし**: フォルダを跨ぐプレイリスト機能はありません。
+- **Playback Order**: Continuous playback follows the current track’s folder, with one manual next-track reservation.
+  **再生順**: 自動で続けて再生するのは再生曲と同じフォルダ内です。次に再生する1曲は手動で予約できます。
 
 - **File Permissions**: Creating `cover_cache.jpg` requires write permission in the music folder.  
   **ファイル権限**: キャッシュ生成には対象の音楽フォルダへの書き込み権限が必要です。

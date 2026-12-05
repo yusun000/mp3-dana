@@ -375,7 +375,7 @@ $hasSongs = (count($songs) > 0);
     <style>
         :root { --bg: #0d0d0d; --card: #181818; --accent: #ff9900; --text: #eee; --panel: #1a1a1a; --border: #333; }
         body.light { --bg: #f5f5f5; --card: #ffffff; --accent: #e67e22; --text: #333; --panel: #eaeaea; --border: #ccc; }
-        body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding-bottom: 160px; transition: 0.3s; }
+        body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding-bottom: 190px; transition: 0.3s; }
         .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
         .root-nav { display: flex; gap: 10px; margin-bottom: 20px; }
         .root-nav a { text-decoration: none; color: #888; background: var(--panel); padding: 8px 18px; border-radius: 20px; font-size: 0.8rem; border: 1px solid var(--border); }
@@ -391,10 +391,19 @@ $hasSongs = (count($songs) > 0);
         .view-list .grid { grid-template-columns: 1fr; }
         .view-list .card { display: flex; align-items: center; gap: 20px; padding: 10px; }
         .view-list .card img { width: 60px; margin-bottom: 0; }
-        .song-item { padding: 12px 20px; border-bottom: 1px solid rgba(128,128,128,0.2); cursor: pointer; display: flex; align-items: center; }
+        .song-item { padding-right: 20px; border-bottom: 1px solid rgba(128,128,128,0.2); display: flex; align-items: center; }
         .song-item:hover { background: rgba(128,128,128,0.1); }
         .song-item.playing { color: var(--accent); font-weight: bold; border-left: 4px solid var(--accent); }
-        #player-bar { position: fixed; bottom: 0; width: 100%; background: var(--panel); border-top: 1px solid var(--border); backdrop-filter: blur(15px); padding: 20px 0; z-index: 1000; display: <?php echo $hasSongs ? 'block' : 'none'; ?>; }
+        .song-play { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 44px; padding: 12px 20px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .song-play .s-name { min-width: 0; overflow-wrap: break-word; }
+        .song-next { flex: 0 0 auto; width: 46px; min-height: 36px; padding: 2px 4px; font: .72rem sans-serif; background: transparent; border: 0; color: var(--text); opacity: .65; cursor: pointer; }
+        .song-next:disabled { opacity: .35; cursor: default; }
+        .song-next:enabled:hover, .song-next:focus { opacity: 1; }
+        .song-next[aria-pressed="true"] { color: var(--accent); opacity: 1; }
+        #player-bar { position: fixed; bottom: 0; width: 100%; background: var(--panel); border-top: 1px solid var(--border); backdrop-filter: blur(15px); padding: 20px 0; z-index: 1150; }
+        #player-bar[hidden] { display: none; }
+        #queued-song { max-width: 100%; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #folder-status:empty { display: none; }
         .player-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: 25px; padding: 0 20px; }
         #cover-art-mini { width: 64px; height: 64px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border); transition: 0.3s; cursor: pointer; flex-shrink: 0; }
         /* The expanded cover is a responsive layer, not a resized player thumbnail. */
@@ -410,14 +419,17 @@ $hasSongs = (count($songs) > 0);
         @media (max-height: 600px) { #cover-expanded { padding-bottom: 120px; } #cover-art-large { max-height: 42vh; } #cover-spectrum { height: 50px; } }
         @media (max-width: 640px) { #cover-expanded { padding: 12px 12px 165px; } .cover-panel { padding: 10px; } #cover-art-large { max-height: 48vh; } #cover-spectrum { height: 55px; } }
         .player-info { flex: 1; min-width: 0; }
-        #play-title { font-size: 0.9rem; font-weight: bold; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .track-heading { display: flex; align-items: center; margin-bottom: 8px; }
+        .ctrl-btn.player-shortcut { flex: 0 0 auto; margin-left: 6px; padding: 4px 7px; text-decoration: none; }
+        #play-title { flex: 1; min-width: 0; font-size: 0.9rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         audio { width: 100%; height: 35px; filter: invert(0.9) hue-rotate(180deg); }
         .btn-group { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
         .ctrl-btn { background: #333; border: 1px solid #444; color: #fff; padding: 4px 14px; border-radius: 15px; cursor: pointer; font-size: 0.7rem; }
         .ctrl-btn.active { background: var(--accent); }
         #qr-box { display: none; position: absolute; bottom: 100px; left: 20px; background: white; padding: 12px; border-radius: 8px;  box-shadow: 0 0 20px rgba(0,0,0,0.5); z-index: 1200; }
         #qr-box img { border-radius: 0 !important; }
-        #lyrics-box { display: none; position: fixed; bottom: 140px; right: 20px; width: min(420px, calc(100vw - 40px)); max-height: 58vh; background: rgba(0,0,0,0.92); border-radius: 12px; border: 1px solid #444; color: #fff; z-index: 1100; overflow: hidden; box-shadow: 0 10px 35px rgba(0,0,0,0.35); }
+        #lyrics-box { position: fixed; bottom: 140px; right: 20px; width: min(420px, calc(100vw - 40px)); max-height: 58vh; background: rgba(0,0,0,0.92); border-radius: 12px; border: 1px solid #444; color: #fff; z-index: 1100; overflow: hidden; box-shadow: 0 10px 35px rgba(0,0,0,0.35); }
+        #lyrics-box[hidden] { display: none; }
         #lyrics-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #333; background: rgba(255,255,255,0.04); position: relative; z-index: 4; flex-shrink: 0; }
         #lyrics-status { flex: 1; font-size: 0.72rem; color: #aaa; letter-spacing: 0.04em; }
         .lyrics-btn { background: #333; border: 1px solid #555; color: #fff; padding: 4px 10px; border-radius: 14px; cursor: pointer; font-size: 0.68rem; }
@@ -442,7 +454,11 @@ $hasSongs = (count($songs) > 0);
 </head>
 <body class="view-square">
 
-<div class="container">
+<p id="folder-status" class="container" role="status"></p>
+<div id="folder-view" class="container"
+     data-root="<?php echo htmlspecialchars($rootKey); ?>"
+     data-path="<?php echo htmlspecialchars($requestedPathRel); ?>"
+     data-cover="<?php echo htmlspecialchars($currentCover); ?>">
     <div class="root-nav">
         <?php foreach ($allowedRoots as $key => $name): ?>
             <a href="?root=<?php echo urlencode($key); ?>" class="<?php echo $rootKey === $key ? 'active' : ''; ?>"><?php echo htmlspecialchars(strtoupper($key)); ?></a>
@@ -470,19 +486,23 @@ $hasSongs = (count($songs) > 0);
 
     <div style="margin-top: 40px;">
         <?php foreach ($songs as $index => $song): ?>
-            <div class="song-item song" data-src="<?php echo htmlspecialchars($musicRootName . '/' . $song['path']); ?>" onclick="playSong(this, <?php echo $index; ?>)">
-                <span style="width: 35px; opacity: 0.3; font-size: 0.8rem;"><?php echo str_pad($index+1, 2, '0', STR_PAD_LEFT); ?></span>
-                <span class="s-name"><?php echo htmlspecialchars($song['name']); ?></span>
+            <div class="song-item song" data-index="<?php echo $index; ?>" data-src="<?php echo htmlspecialchars($musicRootName . '/' . $song['path']); ?>">
+                <button type="button" class="song-play">
+                    <span style="flex: 0 0 35px; opacity: 0.3; font-size: 0.8rem;"><?php echo str_pad($index+1, 2, '0', STR_PAD_LEFT); ?></span>
+                    <span class="s-name"><?php echo htmlspecialchars($song['name']); ?></span>
+                </button>
+                <button type="button" class="song-next" aria-pressed="false" aria-label="Play next: <?php echo htmlspecialchars($song['name']); ?>" disabled>NEXT</button>
             </div>
         <?php endforeach; ?>
     </div>
 </div>
 
-<div id="lyrics-box">
+<div id="lyrics-box" hidden>
     <div id="lyrics-toolbar">
         <span id="lyrics-status">LYRICS</span>
         <button id="lyrics-follow-btn" class="lyrics-btn active" onclick="resumeLyricsFollow()">FOLLOW</button>
         <button id="lyrics-focus-btn" class="lyrics-btn" onclick="toggleLyricsFocus()">FOCUS</button>
+        <button type="button" class="lyrics-btn" onclick="toggleLyricsPanel(true)" aria-label="Hide lyrics" title="Hide lyrics">×</button>
     </div>
     <div id="lyrics-content"></div>
     <button id="lyrics-return" onclick="resumeLyricsFollow()">Return to current line</button>
@@ -497,13 +517,18 @@ $hasSongs = (count($songs) > 0);
     </div>
 </div>
 
-<div id="player-bar">
+<div id="player-bar"<?php if (!$hasSongs) echo ' hidden'; ?>>
     <?php if ($hasQR): ?><div id="qr-box"><div id="qrcode"></div></div><?php endif; ?>
     <div class="player-inner">
         <img id="cover-art-mini" src="<?php echo htmlspecialchars($currentCover); ?>" onclick="toggleCoverZoom()" title="Click to zoom" alt="Album cover" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleCoverZoom(); }">
         <div class="player-info">
-            <div id="play-title" aria-live="polite">Ready to play</div>
+            <div class="track-heading">
+                <div id="play-title" aria-live="polite">Ready to play</div>
+                <button type="button" id="lyrics-toggle" class="ctrl-btn player-shortcut" onclick="toggleLyricsPanel()" aria-controls="lyrics-box" aria-expanded="false" hidden>LYRICS</button>
+                <a id="playing-folder" class="ctrl-btn player-shortcut" aria-label="Open the currently playing album" title="Open the currently playing album" hidden>ALBUM</a>
+            </div>
             <audio id="audio-main" controls autoplay></audio>
+            <button type="button" id="queued-song" class="ctrl-btn" onclick="clearNextSong()" hidden></button>
             <div class="btn-group">
                 <button id="shuf-btn" class="ctrl-btn" onclick="toggleShuffle()">SHUFFLE</button>
                 <button id="rep-btn" class="ctrl-btn active" onclick="toggleRepeat()">ALL REPEAT</button>
@@ -516,7 +541,11 @@ $hasSongs = (count($songs) > 0);
 
 <script>
     const audio = document.getElementById('audio-main'),
-          songElems = document.querySelectorAll('.song'),
+          playerBar = document.getElementById('player-bar'),
+          playingFolder = document.getElementById('playing-folder'),
+          lyricsToggle = document.getElementById('lyrics-toggle'),
+          queuedButton = document.getElementById('queued-song'),
+          folderStatus = document.getElementById('folder-status'),
           lyricsBox = document.getElementById('lyrics-box'),
           lyricsContent = document.getElementById('lyrics-content'),
           lyricsStatus = document.getElementById('lyrics-status'),
@@ -531,8 +560,78 @@ $hasSongs = (count($songs) > 0);
           visualizerButton = document.getElementById('vis-btn');
 
     let isShuffle = false, repeatMode = 1, currentIndex = -1, qrcode = null;
+    let folderView = document.getElementById('folder-view');
+    let visibleAlbum = readAlbum(folderView), playingAlbum = null, nextSong = null;
+    let nextAvailable = false, lyricsRequest = 0, folderRequest = 0;
+    let visibleUrl = window.location.href;
+
+    function readAlbum(view) {
+        const root = view.dataset.root;
+        return {
+            key: JSON.stringify([root, view.dataset.path]),
+            root,
+            url: '?root=' + encodeURIComponent(root) + '&path=' + encodeURIComponent(view.dataset.path),
+            cover: view.dataset.cover,
+            tracks: Array.from(view.querySelectorAll('.song'), row => ({
+                src: row.dataset.src,
+                name: row.querySelector('.s-name').textContent
+            }))
+        };
+    }
+
+    async function browseFolder(url, fromHistory) {
+        const request = ++folderRequest;
+        folderStatus.textContent = '';
+        try {
+            const response = await fetch(url, {credentials: 'same-origin'});
+            if (!response.ok) throw new Error('Folder request failed');
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const parsedView = page.getElementById('folder-view');
+            if (!parsedView) throw new Error('Folder view missing');
+            if (request !== folderRequest) return;
+
+            if (!fromHistory) history.pushState(null, '', url);
+            visibleUrl = window.location.href;
+            const view = document.importNode(parsedView, true);
+            folderView.parentNode.replaceChild(view, folderView);
+            folderView = view;
+            visibleAlbum = readAlbum(view);
+            setView(localStorage.getItem('music_view_mode') || 'view-square');
+            updateSongList();
+            if (!playingAlbum) {
+                playerBar.hidden = visibleAlbum.tracks.length === 0;
+                miniCover.src = largeCover.src = visibleAlbum.cover;
+                document.title = page.title;
+            }
+            const qrBox = document.getElementById('qr-box');
+            if (qrBox) qrBox.style.display = 'none';
+            if (!fromHistory) window.scrollTo(0, 0);
+        } catch (error) {
+            if (request !== folderRequest) return;
+            if (fromHistory) history.replaceState(null, '', visibleUrl);
+            folderStatus.textContent = 'Could not open this folder. Please try again.';
+        }
+    }
+
+    document.addEventListener('click', event => {
+        const inFolder = folderView.contains(event.target);
+        const button = event.target.closest('.song-play, .song-next');
+        if (inFolder && button && !button.disabled) {
+            const index = Number(button.closest('.song').dataset.index);
+            if (button.classList.contains('song-next')) toggleNextSong(index);
+            else playSong(index);
+            return;
+        }
+        const link = event.target.closest('a');
+        if (!link || (!inFolder && link !== playingFolder) || event.defaultPrevented ||
+            event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        browseFolder(link.href, false);
+    });
+    window.addEventListener('popstate', () => browseFolder(window.location.href, true));
     let syncedLyrics = [], currentLyricIndex = -1, lyricsFollow = true, lyricsFocus = false;
     let lyricsProgrammaticScroll = false;
+    let lyricsVisible = localStorage.getItem('music_lyrics') !== 'off';
 
     function setView(mode) {
         document.body.classList.remove('view-circle','view-square','view-list');
@@ -661,6 +760,7 @@ $hasSongs = (count($songs) > 0);
         else startVisualizer();
     });
     audio.addEventListener('play', () => {
+        setNextAvailable(true);
         if (visualizerOn && expandedCover.classList.contains('open')) ensureVisualizer();
         startVisualizer();
     });
@@ -725,6 +825,21 @@ $hasSongs = (count($songs) > 0);
             .sort((a, b) => a.time - b.time);
     }
 
+    function updateLyricsVisibility() {
+        const hasLyrics = lyricsContent.childElementCount > 0;
+        lyricsToggle.hidden = !hasLyrics;
+        lyricsBox.hidden = !hasLyrics || !lyricsVisible;
+        lyricsToggle.setAttribute('aria-expanded', String(!lyricsBox.hidden));
+    }
+
+    function toggleLyricsPanel(fromPanel = false) {
+        lyricsVisible = !lyricsVisible;
+        localStorage.setItem('music_lyrics', lyricsVisible ? 'on' : 'off');
+        updateLyricsVisibility();
+        if (lyricsVisible) updateSyncedLyrics(true);
+        if (fromPanel) lyricsToggle.focus();
+    }
+
     function resetLyrics() {
         syncedLyrics = [];
         currentLyricIndex = -1;
@@ -737,6 +852,7 @@ $hasSongs = (count($songs) > 0);
         lyricsContent.innerHTML = '';
         lyricsContent.classList.remove('plain-mode');
         lyricsStatus.textContent = 'LYRICS';
+        updateLyricsVisibility();
     }
 
     function renderSyncedLyrics(entries) {
@@ -764,7 +880,7 @@ $hasSongs = (count($songs) > 0);
         });
 
         lyricsContent.appendChild(fragment);
-        lyricsBox.style.display = 'block';
+        updateLyricsVisibility();
         updateSyncedLyrics(true);
     }
 
@@ -787,7 +903,7 @@ $hasSongs = (count($songs) > 0);
         plain.textContent = normalized;
 
         lyricsContent.appendChild(plain);
-        lyricsBox.style.display = 'block';
+        updateLyricsVisibility();
     }
 
     function findCurrentLyricIndex(time) {
@@ -810,7 +926,7 @@ $hasSongs = (count($songs) > 0);
     }
 
     function updateSyncedLyrics(forceScroll = false) {
-        if (!syncedLyrics.length) return;
+        if (lyricsBox.hidden || !syncedLyrics.length) return;
 
         const nextIndex = findCurrentLyricIndex(audio.currentTime || 0);
         if (nextIndex === currentLyricIndex && !forceScroll) return;
@@ -881,17 +997,59 @@ $hasSongs = (count($songs) > 0);
     audio.addEventListener('seeked', () => updateSyncedLyrics(true));
     audio.addEventListener('error', () => {
         if (!audio.error || currentIndex < 0) return;
+        nextSong = null;
+        setNextAvailable(false);
         const title = document.getElementById('play-title');
         const message = audio.error.code === 4 ? 'Audio format or source unavailable' : 'Playback error';
         title.textContent = message + ' — ' + expandedTitle.textContent;
     });
 
-    async function playSong(el, idx) {
+    function updateSongList() {
+        const current = playingAlbum && playingAlbum.tracks[currentIndex];
+        const queued = nextSong && nextSong.album.tracks[nextSong.index];
+        folderView.querySelectorAll('.song').forEach(row => {
+            const button = row.querySelector('.song-next');
+            const isQueued = Boolean(queued && nextSong.album.key === visibleAlbum.key && queued.src === row.dataset.src);
+            row.classList.toggle('playing', Boolean(current && playingAlbum.key === visibleAlbum.key && current.src === row.dataset.src));
+            button.disabled = !nextAvailable;
+            button.setAttribute('aria-pressed', String(isQueued));
+            button.textContent = isQueued ? '✓ NEXT' : 'NEXT';
+        });
+        playingFolder.hidden = !playingAlbum || playingAlbum.key === visibleAlbum.key;
+        if (playingAlbum) playingFolder.href = playingAlbum.url;
+        queuedButton.hidden = !queued;
+        queuedButton.textContent = queued ? 'NEXT: ' + queued.name + ' ×' : '';
+        queuedButton.title = queued ? 'Cancel next track: ' + queued.name : '';
+        queuedButton.setAttribute('aria-label', queuedButton.title);
+    }
+
+    function setNextAvailable(available) {
+        nextAvailable = available;
+        updateSongList();
+    }
+
+    function clearNextSong() {
+        nextSong = null;
+        updateSongList();
+    }
+
+    function toggleNextSong(index) {
+        const isQueued = nextSong && nextSong.album.key === visibleAlbum.key &&
+            nextSong.album.tracks[nextSong.index].src === visibleAlbum.tracks[index].src;
+        nextSong = isQueued ? null : {album: visibleAlbum, index};
+        updateSongList();
+    }
+
+    async function playSong(idx, album = visibleAlbum) {
+        nextSong = null;
+        const request = ++lyricsRequest;
+        playingAlbum = album;
         currentIndex = idx;
-        songElems.forEach(s => s.classList.remove('playing')); el.classList.add('playing');
-        const songName = el.querySelector('.s-name').innerText;
-        const songSrc = el.getAttribute('data-src');
-        document.getElementById('play-title').innerText = songName;
+        setNextAvailable(true);
+        const {name: songName, src: songSrc} = album.tracks[idx];
+        playerBar.hidden = false;
+        miniCover.src = album.cover;
+        document.getElementById('play-title').textContent = songName;
         expandedTitle.textContent = songName;
         largeCover.src = miniCover.src;
         document.title = `${songName} // mp3-dana`;
@@ -900,11 +1058,11 @@ $hasSongs = (count($songs) > 0);
         audio.play().catch(() => {});
 
         resetLyrics();
-        lyricsBox.style.display = 'none';
 
         try {
-            const res = await fetch(`?root=<?php echo urlencode($rootKey); ?>&info=${encodeURIComponent(songSrc)}`);
+            const res = await fetch(`?root=${encodeURIComponent(album.root)}&info=${encodeURIComponent(songSrc)}`);
             const data = await res.json();
+            if (request !== lyricsRequest) return;
 
             if (data.lrc && data.lrc.trim().length > 0) {
                 const parsed = parseLrc(data.lrc);
@@ -918,17 +1076,20 @@ $hasSongs = (count($songs) > 0);
                 renderPlainLyrics(data.lyrics);
             }
         } catch(e) {
+            if (request !== lyricsRequest) return;
             resetLyrics();
-            lyricsBox.style.display = 'none';
         }
     }
 
     audio.onended = () => {
-        if (repeatMode === 2) { playSong(songElems[currentIndex], currentIndex); return; }
-        if (isShuffle) { playSong(songElems[Math.floor(Math.random() * songElems.length)], 0); return; }
-        let next = currentIndex + 1;
-        if (next < songElems.length) playSong(songElems[next], next);
-        else if (repeatMode === 1) playSong(songElems[0], 0);
+        if (nextSong) { playSong(nextSong.index, nextSong.album); return; }
+        if (repeatMode === 2) { playSong(currentIndex, playingAlbum); return; }
+        const trackCount = playingAlbum.tracks.length;
+        if (isShuffle) { playSong(Math.floor(Math.random() * trackCount), playingAlbum); return; }
+        const next = currentIndex + 1;
+        if (next < trackCount) playSong(next, playingAlbum);
+        else if (repeatMode === 1) playSong(0, playingAlbum);
+        else setNextAvailable(false);
     };
 </script>
 </body>
