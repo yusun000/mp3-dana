@@ -82,9 +82,22 @@ if (isset($_GET['info'])) {
 
 $noCoverSvg = 'data:image/svg+xml;base64,'.base64_encode('<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="95" fill="#111" stroke="#333" stroke-width="2"/><circle cx="100" cy="100" r="15" fill="#222"/><path d="M95 110 L95 75 Q95 65 115 60 L115 90" stroke="#ff9900" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="85" cy="115" r="12" fill="#ff9900"/></svg>');
 
-/** URL-encode path components without encoding the / separators. */
+/** URL-encode each path component without encoding the / separators. */
 function albumArtUrl($rootName, $dirRel, $fileName) {
-    $parts = array_merge([$rootName], $dirRel === '' ? [] : explode('/', $dirRel), [$fileName]);
+    $rootParts = array_values(array_filter(
+        explode('/', str_replace('\\', '/', trim($rootName, '/'))),
+        static fn($part) => $part !== ''
+    ));
+
+    $dirParts = $dirRel === ''
+        ? []
+        : array_values(array_filter(
+            explode('/', str_replace('\\', '/', trim($dirRel, '/'))),
+            static fn($part) => $part !== ''
+        ));
+
+    $parts = array_merge($rootParts, $dirParts, [$fileName]);
+
     return implode('/', array_map('rawurlencode', $parts));
 }
 
